@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>JHR · 好奇心，有回声。</title>
+  <meta name="description" content="JHR 的个人工作台。探索 NekoPlayer、BiliView 和 OpenSearch，从音乐、影像到信息检索，看看日常的好奇心做成了什么。">
+  <meta property="og:title" content="JHR · 好奇心，有回声。">
+  <meta property="og:description" content="一个开发者的个人工作台，收藏音乐、影像与代码里的回声。">
+  <meta property="og:image" content="https://jhr-deve.github.io/assets/tape-deck.webp">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="assets/title.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="player.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="mast shell">
+    <a class="brand" href="#top" aria-label="JHR 首页">JHR<span>.</span></a>
+    <span class="mast-label">个人工作台</span>
+    <nav aria-label="主导航"><a href="#works">作品</a><a href="#about">关于</a><a class="github" href="https://github.com/JHR-deve">GitHub</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="intro">
+        <p class="eyebrow"><i class="signal" aria-hidden="true"></i> JHR / PERSONAL ARCHIVE</p>
+        <h1 id="hero-title">好奇心<span>，</span><br>有回声<span>。</span></h1>
+        <p class="lead">我是 JHR，喜欢写软件，也喜欢听歌。<br>这里收着我为音乐、影像和日常问题做的小工具。</p>
+        <a class="jump" href="#works"><span class="grid-icon" aria-hidden="true"></span>浏览作品</a>
+      </div>
+      <figure class="deck">
+        <div class="deck-image"><img src="assets/tape-deck.webp" width="1536" height="1024" fetchpriority="high" alt="蓝灰色背景上的银色开盘录音机"></div>
+        <figcaption class="transport">
+          <button id="play" hidden type="button" aria-label="播放原创片头曲" aria-pressed="false"><span class="play-icon"></span></button>
+          <div class="track"><strong>开场频率</strong><small>STUDIO TONE</small></div>
+          <canvas id="wave" width="380" height="48" aria-hidden="true"></canvas>
+          <span class="counter" id="clock">00:00 / 00:16</span>
+          <audio id="audio" src="assets/studio-tone.mp3" controls preload="none" aria-label="开场频率"></audio>
+        </figcaption>
+      </figure>
+    </section>
+    <section id="works" class="works shell" aria-labelledby="works-title">
+      <div class="section-head"><div><p class="eyebrow">SELECTED WORKS</p><h2 id="works-title">作品选集</h2></div><a class="text-link" href="https://github.com/JHR-deve?tab=repositories">完整项目目录</a></div>
+      <div class="cards">
+        <article class="project"><a href="https://github.com/JHR-deve/NekoPlayer">
+          <div class="art art-neko" aria-hidden="true"><span class="art-tag">STEREO</span><div class="record"><div class="label"><b>Neko</b><i></i><small>STEREO SOUND</small></div></div><div class="sleeve">Neko<br><em>Player</em></div></div>
+          <div class="project-type">WINDOWS <span>/</span> C#</div><h3>NekoPlayer</h3><p>让歌词随音乐逐字亮起，让专辑封面的颜色流进播放界面。一个可以按自己喜好调校的桌面播放器。</p><span class="project-more">查看项目</span>
+        </a></article>
+        <article class="project"><a href="https://github.com/JHR-deve/BiliView">
+          <div class="art art-bili" aria-hidden="true"><span class="art-tag">MOTION PICTURE</span><div class="film"><div class="frame"><b>▶</b></div><div class="frame frame-two"><b>Ⅱ</b></div></div></div>
+          <div class="project-type">ANDROID <span>/</span> JAVA</div><h3>BiliView</h3><p>把手机里的 B 站离线缓存整理成 MP4，也能把飘过屏幕的弹幕一起留在画面里。</p><span class="project-more">查看项目</span>
+        </a></article>
+        <article class="project"><a href="https://github.com/JHR-deve/opensearch">
+          <div class="art art-search" aria-hidden="true"><span class="art-tag">SIGNAL SCAN</span><div class="radar"><i></i><i></i><i></i></div><div class="radar-cross"></div></div>
+          <div class="project-type">WEB <span>/</span> TYPESCRIPT</div><h3>OpenSearch</h3><p>用关键词同时追踪多个信息源。把相关线索聚在一起，再决定哪些消息值得点开细读。</p><span class="project-more">查看项目</span>
+        </a></article>
+      </div>
+    </section>
+    <section id="about" class="about" aria-labelledby="about-title"><div class="about-inner shell">
+      <div class="about-label"><p class="eyebrow">ABOUT JHR</p><h2 id="about-title">关于我</h2></div>
+      <div><blockquote>“一定会变成一个无聊的人吗”</blockquote><p class="quote-source">—— 我的 GitHub 简介</p>
+        <p class="about-copy">从一行歌词该在什么时候亮起，到一段离线视频怎样保留弹幕，我的项目常常从这些小问题开始。把它写出来，自己用一用，然后放上 GitHub，让同样在意这些细节的人也能找到它。</p>
+        <a class="text-link" href="https://github.com/JHR-deve">在 GitHub 找到我</a>
+      </div>
+    </div></section>
+  </main>
+  <footer class="shell"><span>© JHR <span class="footer-sep">/</span> JHR-DEVE</span><a href="#top">回到顶部</a></footer>
+</body>
+</html>
