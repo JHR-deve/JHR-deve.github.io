@@ -12,7 +12,7 @@ function timeText(seconds) {
 }
 
 function paint() {
-  const duration = Number.isFinite(audio.duration) ? audio.duration : 16;
+  const duration = Number.isFinite(audio.duration) ? audio.duration : 22;
   clock.textContent = timeText(audio.currentTime) + " / " + timeText(duration);
   if (!brush || !peaks.length) return;
   const width = Math.round(wave.clientWidth * devicePixelRatio);
@@ -79,7 +79,7 @@ audio.addEventListener("pause", updateState);
 audio.addEventListener("ended", updateState);
 audio.addEventListener("timeupdate", paint);
 window.addEventListener("resize", paint);
-fetch("assets/waveform.json")
+fetch("assets/waveform.json?v=echo-2")
   .then((r) => r.json())
   .then((data) => {
     peaks = data;
