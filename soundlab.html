@@ -243,11 +243,12 @@
     align-items: flex-start;
     pointer-events: none;
     opacity: 0;
-    transition: opacity .35s ease;
+    visibility: hidden;
+    transition: opacity .35s ease, visibility .35s ease;
   }
-  .lyric-stage.visible { opacity: 1; }
+  .lyric-stage.visible { opacity: 1; visibility: visible; }
   .lyric-font-bar {
-    pointer-events: auto;
+    pointer-events: none;
     display: inline-flex;
     gap: 6px;
     margin-bottom: 18px;
@@ -257,6 +258,7 @@
     border: 1px solid rgba(255,255,255,0.14);
     backdrop-filter: blur(10px);
   }
+  .lyric-stage.visible .lyric-font-bar { pointer-events: auto; }
   .font-btn {
     border: none;
     background: transparent;
