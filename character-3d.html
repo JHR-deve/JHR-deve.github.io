@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>白蓝机械角色 × 荒原六区 · 3D 实时交互展厅 — 江靖浩</title>
+<meta name="description" content="CHR_WhiteBlue_01 实时 WebGL 3D 角色展厅：支持 360° 轨道旋转、Idle/Walk/Run 实时骨骼动画切换、25 骨骼透视、线框检查与五轮 Meshy 7 → Blender → Godot 构建流程。" />
+<style>
+  :root {
+    --bg: #070a0f;
+    --panel: rgba(14, 19, 28, 0.86);
+    --line: rgba(255, 255, 255, 0.09);
+    --text: #eef3fa;
+    --muted: #8e9aaf;
+    --blue: #58adff;
+    --amber: #f2b463;
+    --mint: #53deb4;
+    --sans: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: radial-gradient(circle at 80% 0%, #101e33 0%, #070a0f 55%);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 28px;
+    background: rgba(7, 10, 15, 0.78);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue), var(--mint));
+    box-shadow: 0 0 14px rgba(88, 173, 255, 0.75);
+  }
+  .brand-title { font-size: 14px; font-weight: 700; }
+  .brand-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav-pill {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px;
+    color: #c8d3e4; border: 1px solid var(--line);
+    background: rgba(255,255,255,0.03); transition: all .18s ease;
+  }
+  .nav-pill:hover { border-color: var(--blue); color: #fff; background: rgba(88,173,255,0.12); }
+  .nav-pill.accent { border-color: rgba(242,180,99,0.45); color: var(--amber); }
+
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 24px 28px 60px; }
+  .hero-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 20px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .kicker {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em;
+    color: var(--blue); text-transform: uppercase; margin-bottom: 6px;
+  }
+  .hero-head h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 700; line-height: 1.2; }
+  .hero-head p { margin-top: 6px; font-size: 13.5px; color: var(--muted); max-width: 760px; line-height: 1.62; }
+
+  .kpi-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .kpi {
+    padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: rgba(255,255,255,0.03); font-family: var(--mono); font-size: 11px; color: #c4d0e2;
+  }
+  .kpi strong { color: var(--blue); }
+
+  .viewer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.58fr) minmax(310px, 0.82fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1040px) { .viewer-grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+  }
+  .viewport-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    min-height: 460px;
+    background: radial-gradient(circle at 50% 42%, #172338 0%, #070b12 72%);
+  }
+  #canvas3d { width: 100%; height: 100%; display: block; cursor: grab; }
+  #canvas3d:active { cursor: grabbing; }
+
+  .loader-overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(7, 10, 15, 0.85);
+    backdrop-filter: blur(8px);
+    z-index: 10;
+    transition: opacity .35s ease;
+  }
+  .loader-overlay.hidden { opacity: 0; pointer-events: none; }
+  .loader-bar {
+    width: 220px; height: 4px; border-radius: 99px;
+    background: rgba(255,255,255,0.1); overflow: hidden;
+  }
+  .loader-fill {
+    width: 0%; height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--mint));
+    transition: width .15s linear;
+  }
+  .loader-txt { font-family: var(--mono); font-size: 12px; color: #c7d4e6; }
+
+  .hud-tl {
+    position: absolute; top: 14px; left: 14px;
+    display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none;
+  }
+  .hud-pill {
+    padding: 5px 10px; border-radius: 8px;
+    background: rgba(8, 12, 18, 0.68); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.12);
+    font-family: var(--mono); font-size: 11px; color: #d5e0f0;
+  }
+  .hud-pill b { color: var(--mint); }
+  .hud-bl {
+    position: absolute; bottom: 14px; left: 14px;
+    font-size: 11.5px; color: rgba(215, 226, 242, 0.72);
+    background: rgba(8, 12, 18, 0.6); padding: 6px 11px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.08);
+    pointer-events: none;
+  }
+
+  .panel-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
+  .ctrl-group h3 {
+    font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em;
+    color: var(--blue); text-transform: uppercase; margin-bottom: 10px;
+  }
+  .btn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .btn-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cbtn {
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.03);
+    color: #c7d3e5;
+    padding: 9px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .16s ease;
+    font-family: var(--sans);
+  }
+  .cbtn:hover { border-color: rgba(88,173,255,0.5); color: #fff; }
+  .cbtn.active {
+    background: linear-gradient(135deg, rgba(88,173,255,0.26), rgba(83,222,180,0.18));
+    border-color: var(--blue);
+    color: #fff;
+  }
+  .slider-row {
+    margin-top: 10px; display: flex; align-items: center; gap: 10px;
+    font-size: 12px; color: var(--muted);
+  }
+  .slider-row input { flex: 1; accent-color: var(--blue); cursor: pointer; }
+  .slider-row code { font-family: var(--mono); color: var(--amber); min-width: 42px; text-align: right; }
+
+  .spec-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .spec-table td {
+    padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .spec-table td:first-child { color: var(--muted); }
+  .spec-table td:last-child { text-align: right; font-family: var(--mono); color: #eef3fa; }
+
+  /* Pipeline section */
+  .section-title {
+    margin: 34px 0 14px;
+    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px;
+  }
+  .section-title h2 { font-size: 20px; font-weight: 700; }
+  .section-title span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  .pipe-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+  }
+  @media (max-width: 980px) { .pipe-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .pipe-grid { grid-template-columns: 1fr; } }
+
+  .pipe-card {
+    padding: 16px 18px; border-radius: 14px;
+    background: rgba(14, 19, 28, 0.75); border: 1px solid var(--line);
+  }
+  .pipe-num { font-family: var(--mono); font-size: 11px; color: var(--amber); margin-bottom: 6px; }
+  .pipe-card h4 { font-size: 14.5px; margin-bottom: 6px; }
+  .pipe-card p { font-size: 12.5px; color: var(--muted); line-height: 1.62; }
+
+  .gallery-grid {
+    margin-top: 16px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+  }
+  @media (max-width: 860px) { .gallery-grid { grid-template-columns: 1fr; } }
+  .shot-card {
+    border-radius: 14px; overflow: hidden;
+    background: rgba(14, 19, 28, 0.78); border: 1px solid var(--line);
+  }
+  .shot-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+  .shot-cap { padding: 11px 14px; font-size: 12px; color: #c7d3e5; }
+  .shot-cap strong { color: #fff; display: block; margin-bottom: 2px; font-size: 13px; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <div>
+      <div class="brand-title">CHR_WhiteBlue_01 · 3D 实时交互展厅</div>
+      <div class="brand-sub">MESHY 7 → BLENDER 25-BONE RIG → GODOT 4.7.2 & WEBGL</div>
+    </div>
+  </div>
+  <nav class="nav-links">
+    <a class="nav-pill" href="./index.html">个人主页</a>
+    <a class="nav-pill accent" href="./soundlab.html">← NekoPlayer 声画创意实验台</a>
+    <a class="nav-pill" href="./cases.html#character">完整图文验收记录</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero-head">
+    <div>
+      <div class="kicker">Creative Coding · 3D Asset & Real-Time Engine Verification</div>
+      <h1>《白蓝机械角色》从分件 AI 生成到可驱动引擎资产</h1>
+      <p>
+        直接加载真实工程导出的 <strong>GameReady 骨骼动画 GLB</strong>（41,048 三角面 · 25 根骨骼 · 6 个蒙皮网格）。支持鼠标拖拽 360° 审视硬表面装甲与非对称围巾拓扑，实时切换 <strong>Run (2.03 m/s 步幅校准) / Walk / Idle</strong> 动画，并开启 <strong>骨骼透视</strong> 与 <strong>线框模式</strong> 复核工程质量。
+      </p>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi">SKELETON <strong>25 Bones</strong></div>
+      <div class="kpi">STRIDE <strong>1.42m / 0.70s</strong></div>
+      <div class="kpi">SPEED <strong>2.03 m/s</strong></div>
+      <div class="kpi">TRIS <strong>41,048</strong></div>
+    </div>
+  </section>
+
+  <section class="viewer-grid">
+    <!-- 3D Viewport -->
+    <div class="card">
+      <div class="viewport-wrap">
+        <canvas id="canvas3d"></canvas>
+        <div class="loader-overlay" id="loader">
+          <div class="loader-txt" id="loaderTxt">正在加载 GameReady 骨骼资产 (3.9 MB)...</div>
+          <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
+        </div>
+        <div class="hud-tl">
+          <div class="hud-pill">CLIP <b id="hudClip">Run</b></div>
+          <div class="hud-pill">SPEED <b id="hudSpeed">1.00x</b></div>
+          <div class="hud-pill">FPS <b id="hudFps">60</b></div>
+        </div>
+        <div class="hud-bl">左键拖拽 360° 旋转 · 滚轮缩放 · 右键平移视角</div>
+      </div>
+    </div>
+
+    <!-- Controls & Tech Specs -->
+    <div class="card panel-body">
+      <div class="ctrl-group">
+        <h3>01 / 骨骼动作切换 (Animation Clips)</h3>
+        <div class="btn-grid" id="animBtns">
+          <button class="cbtn active" data-clip="Run">Run · 实测跑</button>
+          <button class="cbtn" data-clip="Walk">Walk · 行走</button>
+          <button class="cbtn" data-clip="Idle">Idle · 待机</button>
+        </div>
+        <div class="slider-row">
+          <span>步态慢放倍速</span>
+          <input type="range" id="speedSlider" min="15" max="150" value="100" />
+          <code id="speedVal">1.00x</code>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <h3>02 / 审片镜头预设 (Camera Angles)</h3>
+        <div class="btn-grid two" id="camBtns">
+          <button class="cbtn active" data-cam="hero">Hero · 斜侧主视</button>
+          <button class="cbtn" data-cam="side">Side · 侧面步幅</button>
+          <button class="cbtn" data-cam="front">Front · 正面轮廓</button>
+          <button class="cbtn" data-cam="topdown">Godot 58° 俯视</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <h3>03 / 灯光与技术审检 (Lighting & Tech QA)</h3>
+        <div class="btn-grid" id="lightBtns">
+          <button class="cbtn active" data-light="studio">棚拍三点光</button>
+          <button class="cbtn" data-light="wasteland">荒原暖阳</button>
+          <button class="cbtn" data-light="cyber">赛博冷蓝</button>
+        </div>
+        <div class="btn-grid two" style="margin-top:8px;">
+          <button class="cbtn" id="btnSkel">25 骨骼透视</button>
+          <button class="cbtn" id="btnWire">线框拓扑</button>
+          <button class="cbtn active" id="btnGrid">1.42m 步幅网格</button>
+          <button class="cbtn" id="btnSpin">自动转台</button>
+        </div>
+      </div>
+
+      <table class="spec-table">
+        <tr><td>3D 分件生成模型</td><td>Meshy 7 (5 Tasks)</td></tr>
+        <tr><td>装配与脚本绑骨</td><td>Blender Python API</td></tr>
+        <tr><td>运行与碰撞验证</td><td>Godot 4.7.2 + WebGL</td></tr>
+        <tr><td>循环首尾顶点误差</td><td>0.000 mm</td></tr>
+        <tr><td>最深鞋底穿透</td><td>~1.5 mm (QA Pass)</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <div class="section-title">
+    <h2>五轮 Vibe Coding 3D 资产破局链路</h2>
+    <span>FROM CONCEPT CORRECTION TO ENGINE-VERIFIED LOCOMOTION</span>
+  </div>
+
+  <section class="pipe-grid">
+    <article class="pipe-card">
+      <div class="pipe-num">ROUND 01–02 · 多视图纠偏</div>
+      <h4>锁死窄腰硬甲与非对称轮廓</h4>
+      <p>首版参考图出现多余中央尖片与背面披布变形。通过结构化纠偏 Prompt 固定白/深灰/钴蓝配色与分层硬甲比例，输出四视图与分件参考图。</p>
+    </article>
+    <article class="pipe-card">
+      <div class="pipe-num">ROUND 03 · Meshy 7 分件生成</div>
+      <h4>五分件拆解 + Blender 装配补建</h4>
+      <p>将角色拆分为 body / head / hood / scarf / back 五个独立 Meshy 7 任务生成高模，再以 Blender 脚本统一比例基准、重算硬表面法线并补建肩部蓝色导管。</p>
+    </article>
+    <article class="pipe-card">
+      <div class="pipe-num">ROUND 04 · 刚柔混合权重</div>
+      <h4>25 根骨骼解决硬甲撕裂变形</h4>
+      <p>使用 Blender Python 构建 25 根可编辑骨架与 6 组蒙皮网格：硬表面护甲锁定刚性权重，非对称围巾配置独立辅助骨骼，消除运动中的穿模与拉伸。</p>
+    </article>
+    <article class="pipe-card">
+      <div class="pipe-num">ROUND 05 · Godot 步幅校准</div>
+      <h4>根治碎步：1.42m / 0.70s / 2.03 m/s</h4>
+      <p>对比侧面关键帧，重写脚跟触地→蹬离→摆动回收曲线，使动画步幅与引擎位移严格匹配 2.03 m/s，并在「荒原六区」关卡完成碰撞与俯视通行实测。</p>
+    </article>
+  </section>
+
+  <div class="section-title">
+    <h2>Godot 实景关卡验证 · 荒原六区 & 天空之城</h2>
+    <span>REAL-TIME LEVEL & SCENE INTEGRATION</span>
+  </div>
+
+  <section class="gallery-grid">
+    <figure class="shot-card">
+      <img src="./assets/cases/wasteland-overview.webp" alt="荒原六区全图俯览" loading="lazy" />
+      <figcaption class="shot-cap">
+        <strong>荒原六区地图 · 全图俯览</strong>
+        Godot 4.7.2 六区联通实机场景，集成加油站、营地、检查站与坠机区。
+      </figcaption>
+    </figure>
+    <figure class="shot-card">
+      <img src="./assets/cases/wasteland-gas.webp" alt="白蓝角色在荒原加油站实景" loading="lazy" />
+      <figcaption class="shot-cap">
+        <strong>角色进场景 · 俯视角轮廓与通行验证</strong>
+        白蓝机械角色置入实际光照与建筑尺度，核验遮挡淡出与碰撞阻挡。
+      </figcaption>
+    </figure>
+    <figure class="shot-card">
+      <img src="./assets/cases/skycity-blender.webp" alt="天空之城 Blender 场景成片" loading="lazy" />
+      <figcaption class="shot-cap">
+        <strong>天空之城 · Blender 场景渲染 × Godot 201 FPS</strong>
+        浮岛建筑、云海材质与第一人称坡桥漫游，拓展大场景空间叙事能力。
+      </figcaption>
+    </figure>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const canvas = document.getElementById('canvas3d');
+const wrap = canvas.parentElement;
+const loaderEl = document.getElementById('loader');
+const loaderTxt = document.getElementById('loaderTxt');
+const loaderFill = document.getElementById('loaderFill');
+const hudClip = document.getElementById('hudClip');
+const hudSpeed = document.getElementById('hudSpeed');
+const hudFps = document.getElementById('hudFps');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x090e17, 0.055);
+
+const camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.05, 80);
+camera.position.set(2.3, 1.55, 3.0);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 1.0, 0);
+controls.minDistance = 1.2;
+controls.maxDistance = 9.0;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+// Lights
+const hemiLight = new THREE.HemisphereLight(0xd9ebff, 0x1b2434, 0.85);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+keyLight.position.set(3.5, 5.5, 4.0);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x58adff, 1.8);
+rimLight.position.set(-3.2, 3.0, -3.5);
+scene.add(rimLight);
+
+const fillLight = new THREE.DirectionalLight(0xf2b463, 0.7);
+fillLight.position.set(-2.5, 1.5, 3.2);
+scene.add(fillLight);
+
+// Ground & 1.42m stride calibration grid
+const floorGeo = new THREE.CircleGeometry(7.5, 64);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x0c121d, roughness: 0.78, metalness: 0.15 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const gridGroup = new THREE.Group();
+const grid = new THREE.GridHelper(11.36, 16, 0x3b82f6, 0x1e2c42); // 0.71m per cell -> 2 cells = 1.42m stride!
+grid.position.y = 0.002;
+gridGroup.add(grid);
+
+const strideRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.70, 0.725, 64),
+  new THREE.MeshBasicMaterial({ color: 0x53deb4, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+);
+strideRing.rotation.x = -Math.PI / 2;
+strideRing.position.y = 0.004;
+gridGroup.add(strideRing);
+scene.add(gridGroup);
+
+// Model & animation state
+let modelRoot = null;
+let mixer = null;
+let actions = {};
+let activeAction = null;
+let skelHelper = null;
+let animSpeed = 1.0;
+let autoSpin = false;
+let wireframeOn = false;
+
+const gltfLoader = new GLTFLoader();
+gltfLoader.load(
+  './assets/models/whiteblue-gameready-web.glb',
+  (gltf) => {
+    modelRoot = gltf.scene;
+    modelRoot.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+
+    // Normalize scale to ~1.85m height and rest feet cleanly at y=0
+    const box = new THREE.Box3().setFromObject(modelRoot);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const scale = 1.88 / Math.max(size.y, 0.01);
+    modelRoot.scale.setScalar(scale);
+    const box2 = new THREE.Box3().setFromObject(modelRoot);
+    const center = new THREE.Vector3();
+    box2.getCenter(center);
+    modelRoot.position.set(-center.x, -box2.min.y, -center.z);
+    scene.add(modelRoot);
+
+    skelHelper = new THREE.SkeletonHelper(modelRoot);
+    skelHelper.visible = false;
+    scene.add(skelHelper);
+
+    mixer = new THREE.AnimationMixer(modelRoot);
+    gltf.animations.forEach((clip) => {
+      actions[clip.name] = mixer.clipAction(clip);
+    });
+    switchClip(actions.Run ? 'Run' : Object.keys(actions)[0]);
+
+    loaderFill.style.width = '100%';
+    setTimeout(() => loaderEl.classList.add('hidden'), 220);
+  },
+  (xhr) => {
+    if (xhr.total) {
+      const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+      loaderFill.style.width = pct + '%';
+      loaderTxt.textContent = `正在加载 GameReady 骨骼资产 (${pct}%)...`;
+    }
+  },
+  (err) => {
+    loaderTxt.textContent = '模型加载失败，请刷新重试或查看下方实机图文记录';
+    console.error(err);
+  }
+);
+
+function switchClip(name) {
+  if (!actions[name]) return;
+  const next = actions[name];
+  if (activeAction && activeAction !== next) {
+    next.reset().setEffectiveTimeScale(animSpeed).setEffectiveWeight(1).play();
+    activeAction.crossFadeTo(next, 0.28, false);
+  } else {
+    next.reset().setEffectiveTimeScale(animSpeed).play();
+  }
+  activeAction = next;
+  hudClip.textContent = name;
+}
+
+// Camera presets
+const CAM_PRESETS = {
+  hero:    { pos: [2.25, 1.55, 2.95], target: [0, 0.98, 0] },
+  side:    { pos: [3.35, 1.15, 0.05], target: [0, 0.92, 0] },
+  front:   { pos: [0.05, 1.28, 3.35], target: [0, 0.98, 0] },
+  topdown: { pos: [0.0,  3.85, 2.40], target: [0, 0.72, 0] }
+};
+let camGoal = null;
+
+function setCameraPreset(key) {
+  const p = CAM_PRESETS[key];
+  if (!p) return;
+  camGoal = { pos: new THREE.Vector3(...p.pos), target: new THREE.Vector3(...p.target) };
+}
+
+// Light presets
+function setLightPreset(key) {
+  if (key === 'studio') {
+    keyLight.color.setHex(0xffffff); keyLight.intensity = 2.2;
+    rimLight.color.setHex(0x58adff); rimLight.intensity = 1.8;
+    fillLight.color.setHex(0xf2b463); fillLight.intensity = 0.7;
+    hemiLight.color.setHex(0xd9ebff); hemiLight.intensity = 0.85;
+  } else if (key === 'wasteland') {
+    keyLight.color.setHex(0xffd29b); keyLight.intensity = 2.6;
+    rimLight.color.setHex(0xff8a4c); rimLight.intensity = 1.5;
+    fillLight.color.setHex(0x88b4e8); fillLight.intensity = 0.55;
+    hemiLight.color.setHex(0xffe1be); hemiLight.intensity = 0.75;
+  } else {
+    keyLight.color.setHex(0x9ed3ff); keyLight.intensity = 1.9;
+    rimLight.color.setHex(0x47f0c7); rimLight.intensity = 2.5;
+    fillLight.color.setHex(0x7c6cff); fillLight.intensity = 1.1;
+    hemiLight.color.setHex(0x6daeff); hemiLight.intensity = 0.65;
+  }
+}
+
+// UI Bindings
+document.getElementById('animBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('.cbtn');
+  if (!b) return;
+  document.querySelectorAll('#animBtns .cbtn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  switchClip(b.dataset.clip);
+});
+
+const speedSlider = document.getElementById('speedSlider');
+const speedVal = document.getElementById('speedVal');
+speedSlider.addEventListener('input', () => {
+  animSpeed = parseInt(speedSlider.value, 10) / 100;
+  speedVal.textContent = animSpeed.toFixed(2) + 'x';
+  hudSpeed.textContent = animSpeed.toFixed(2) + 'x';
+  if (activeAction) activeAction.setEffectiveTimeScale(animSpeed);
+});
+
+document.getElementById('camBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('.cbtn');
+  if (!b) return;
+  document.querySelectorAll('#camBtns .cbtn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  setCameraPreset(b.dataset.cam);
+});
+
+document.getElementById('lightBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('.cbtn');
+  if (!b) return;
+  document.querySelectorAll('#lightBtns .cbtn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  setLightPreset(b.dataset.light);
+});
+
+document.getElementById('btnSkel').addEventListener('click', (e) => {
+  e.target.classList.toggle('active');
+  if (skelHelper) skelHelper.visible = e.target.classList.contains('active');
+});
+
+document.getElementById('btnWire').addEventListener('click', (e) => {
+  wireframeOn = !wireframeOn;
+  e.target.classList.toggle('active', wireframeOn);
+  if (modelRoot) {
+    modelRoot.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => { m.wireframe = wireframeOn; });
+      }
+    });
+  }
+});
+
+document.getElementById('btnGrid').addEventListener('click', (e) => {
+  e.target.classList.toggle('active');
+  gridGroup.visible = e.target.classList.contains('active');
+});
+
+document.getElementById('btnSpin').addEventListener('click', (e) => {
+  autoSpin = !autoSpin;
+  e.target.classList.toggle('active', autoSpin);
+});
+
+controls.addEventListener('start', () => { camGoal = null; });
+
+function resize() {
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const clock = new THREE.Clock();
+let frames = 0;
+let fpsAcc = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (mixer) mixer.update(dt);
+  if (autoSpin && modelRoot) modelRoot.rotation.y += dt * 0.55;
+
+  if (camGoal) {
+    camera.position.lerp(camGoal.pos, 0.09);
+    controls.target.lerp(camGoal.target, 0.09);
+    if (camera.position.distanceTo(camGoal.pos) < 0.02) camGoal = null;
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  frames++;
+  fpsAcc += dt;
+  if (fpsAcc >= 0.5) {
+    hudFps.textContent = String(Math.round(frames / fpsAcc));
+    frames = 0;
+    fpsAcc = 0;
+  }
+}
+animate();
+</script>
+</body>
+</html>
