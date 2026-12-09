@@ -392,6 +392,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const canvas = document.getElementById('canvas3d');
 const wrap = canvas.parentElement;
@@ -405,15 +406,20 @@ const hudFps = document.getElementById('hudFps');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.28;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x090e17, 0.055);
+scene.fog = new THREE.FogExp2(0x0b1220, 0.042);
 
-const camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.05, 80);
-camera.position.set(2.3, 1.55, 3.0);
+// Studio PBR IBL Environment so white/cobalt hard-surface armor shines crisply
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.85;
+
+const camera = new THREE.PerspectiveCamera(35, 16 / 10, 0.05, 80);
+camera.position.set(2.05, 1.48, 2.75);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -509,7 +515,8 @@ gltfLoader.load(
     switchClip(actions.Run ? 'Run' : Object.keys(actions)[0]);
 
     loaderFill.style.width = '100%';
-    setTimeout(() => loaderEl.classList.add('hidden'), 220);
+    loaderEl.classList.add('hidden');
+    setTimeout(() => { loaderEl.style.display = 'none'; }, 350);
   },
   (xhr) => {
     if (xhr.total) {
